@@ -174,6 +174,34 @@ const jobs = {
     const q = await open(await b.newContext({ viewport: { width: 1440, height: 900 } }), '#/settings'); await q.locator('input[type=file]').first().setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: (await import('node:fs')).readFileSync(file) }); await q.waitForTimeout(200);
     const m = await q.evaluate(() => JSON.parse(localStorage.getItem('clinic-scheduler.meta'))); ok('備份帶著最晚回傳日和員工連結', m.deadline['2027-01'] === '2026-12-28' && m.employeeUrl === 'https://example.com/s/' && m.lastBackup === '2026-12-22', JSON.stringify(m)); ok('還原時說出員工連結會開到哪', /example\.com\/s/.test(await text(q, '.toast')));
   },
+  async 下載的班表() {
+    const c = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }), p = await open(c, '#/leave');
+    const href = await p.locator('a', { hasText: '打開看看' }).getAttribute('href'), e = await open(c, href.slice(href.indexOf('#')));
+    await click(e, '助理 A', false); await e.locator('.lday:not(:disabled)').nth(3).click(); await click(e, '選特休'); await e.locator('.lday:not(:disabled)').nth(8).click(); await click(e, '產生回傳訊息');
+    ok('貼回助理 A 的排休和特休', /已收到 1 人：助理 A/.test(await paste(p, await text(e, '.message'))));
+    await go(p, 'roster'); await click(p, '自動排班'); await redo(p); await click(p, '人員'); await p.waitForSelector('table.people');
+    const screen = await p.evaluate(() => ({
+      head: [...document.querySelectorAll('table.people thead th')].map((th) => [...th.children].map((x) => x.textContent)),
+      groups: [...document.querySelectorAll('table.people .role-row')].map((x) => x.textContent),
+      people: [...document.querySelectorAll('table.people tbody tr:not(.role-row)')].map((tr) => ({ name: tr.querySelector('th').firstChild.textContent, cells: [...tr.querySelectorAll('.pcell')].map((x) => x.title), sums: [...tr.querySelectorAll('td.sum')].map((x) => x.textContent) })),
+    }));
+    await click(p, '輸出'); const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: '下載 Excel 可開的 CSV' }).click()]);
+    const bytes = (await import('node:fs')).readFileSync(await d.path()), raw = bytes.toString('utf8');
+    ok('下載檔開頭有 BOM、換行是 CRLF', bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf && !/[^\r]\n/.test(raw) && raw.includes('\r\n'), d.suggestedFilename());
+    // 名字可能有逗號和引號，照 CSV 規則拆
+    const rows = raw.slice(1).split('\r\n').map((line) => { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const ch = line[i]; if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; });
+    const days = screen.head.length - 3, want = (t) => (t.includes('，連續上班第') ? t.split('，')[0] : t === '特休' ? '特' : t === '排休' ? '休' : '');
+    ok('下載檔每一列欄數一樣', rows.every((r) => r.length === days + 4), `${rows.length} 列`);
+    ok('下載檔表頭是月份、日期和星期', rows[0][0] === '2027 年 1 月' && rows[1][0] === '人員' && screen.head.slice(1, days + 1).every((h, i) => rows[0][i + 1] === h[0] && rows[1][i + 1] === h[1]) && rows[0].slice(-3).join() === '工時,休天數,應休天數', rows[0].slice(0, 4).join());
+    const isGroup = (r) => r.slice(1).every((v) => v === ''), body = rows.slice(2), people = body.filter((r) => !isGroup(r));
+    ok('下載檔的職務分組和人員畫面一樣', body.filter(isGroup).map((r) => r[0]).join() === screen.groups.join() && people.length === screen.people.length, screen.groups.join());
+    const diff = []; screen.people.forEach((s, i) => { const r = people[i]; if (r[0] !== s.name) diff.push(`${s.name}≠${r[0]}`); s.cells.forEach((t, j) => { if (r[j + 1] !== want(t)) diff.push(`${s.name} ${j + 1} 日：畫面「${t}」檔案「${r[j + 1]}」`); });
+      const sum = r[days + 3] === '' ? r[days + 2] : `${r[days + 2]}／${r[days + 3]}`; if (r[days + 1] !== s.sums[0] || sum !== s.sums[1]) diff.push(`${s.name} 合計：畫面 ${s.sums.join(' ')} 檔案 ${r.slice(-3).join(' ')}`); });
+    ok('下載檔每一格都和人員畫面一樣', diff.length === 0, diff.slice(0, 3).join('；') || `${screen.people.length} 人 × ${days} 天`);
+    const a = people.find((r) => r[0] === '助理 A').slice(1, days + 1);
+    ok('下載檔有上班、排休、特休三種格子', a.includes('休') && a.includes('特') && a.some((v) => /[早午晚]/.test(v)), a.join('|'));
+    ok('沒有程式錯誤', !p.errors.length && !e.errors.length, p.errors.concat(e.errors).join());
+  },
   async 錯誤畫面() {
     const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await open(c);
     await p.evaluate(() => { const f = Array.prototype.flatMap; Array.prototype.flatMap = function (...a) { if (location.hash === '#/leave') throw new Error('測試'); return f.apply(this, a); }; });

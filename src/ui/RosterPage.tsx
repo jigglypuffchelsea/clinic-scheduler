@@ -1,6 +1,6 @@
 import { computed, signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
-import { addDays, addMonths, configOn, holidayOn, monthDates, observedHolidayOn, openSessionsOn, weekdayOf } from '../domain/calendar';
+import { addDays, addMonths, holidayOn, monthDates, observedHolidayOn, openSessionsOn, weekdayOf } from '../domain/calendar';
 import { leaveKey } from '../domain/leave';
 import { ROLE_LABEL } from '../domain/defaults';
 import type { Alert, ISODate, Role, SessionId, Severity } from '../domain/types';
@@ -9,6 +9,7 @@ import { HolidayGap, Segmented, SessionTag, Sheet } from './components';
 import { SessionEditor } from './SessionEditor';
 import { dayNum, holidayShort, longDate, md, num, SEVERITY, shortName, wd, ymLabel } from './format';
 import { Icon } from './icons';
+import { rosterRows, toCsv } from './rosterCsv';
 import {
   activeStaff, alerts, asking, canUndo, clearMonth, download, gaps, goMonth, manualSlots, meta, monthPlanned, nameOf, peopleIn, requestAuto, rosterStaff, runAuto, select, selected,
   state, stats, today, troubled, undo, ym,
@@ -169,22 +170,8 @@ function MoreMenu() {
 /** 先讓選單關起來再叫出列印視窗 */
 const printRoster = (): void => { setTimeout(() => window.print(), 60); };
 
-/** 試算表會把 = + - @ 開頭的內容當公式執行，姓名是使用者輸入，前面補單引號 */
-const cell = (v: string | number): string => {
-  const s = String(v);
-  return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
-};
 export function exportCsv(): void {
-  const rows: (string | number)[][] = [['日期', '星期', '診別', '時間', '醫師', '跟診助理', '櫃檯', '流動']];
-  for (const d of monthDates(ym.value)) {
-    const { sessions } = configOn(state.value.config, d);
-    for (const s of openSessionsOn(state.value.config, d)) {
-      const a = state.value.schedule[d]?.[s];
-      const names = (ids?: string[]) => (ids ?? []).map(nameOf).join('、');
-      rows.push([d, wd(d), sessions[s].name, `${sessions[s].start}-${sessions[s].end}`, names(a?.doctors), names(a?.assistants), names(a?.receptionists), names(a?.floaters)]);
-    }
-  }
-  download(`班表_${ym.value}.csv`, '\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n'), 'text/csv');
+  download(`班表_${ym.value}.csv`, toCsv(rosterRows(state.value, ym.value)), 'text/csv');
 }
 
 function SampleBanner() {
