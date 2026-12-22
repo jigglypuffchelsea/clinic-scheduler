@@ -1,0 +1,27 @@
+{
+  "name": "clinic-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "診所排班系統：單一 HTML 檔、資料只留在自己的瀏覽器",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node tools/finish-build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check:live": "node tools/check-live.mjs"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.12.0",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "lucide-static": "^1.94.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}

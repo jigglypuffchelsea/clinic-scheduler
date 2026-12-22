@@ -1,0 +1,5 @@
+# Windows 的 Git 會把換行改成 CRLF，shell 腳本會因此跑不起來
+*.sh text eol=lf
+# 建置成品要和 pnpm build 的輸出一模一樣
+index.html -text
+plugins/clinic-scheduler/skills/setup/assets/scheduler.html -text

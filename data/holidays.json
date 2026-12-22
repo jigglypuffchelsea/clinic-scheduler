@@ -1,0 +1,284 @@
+[
+  {
+    "date": "2026-01-01",
+    "name": "中華民國開國紀念日",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-02-15",
+    "name": "春節假期（除夕前一日）",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-02-16",
+    "name": "除夕",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-02-17",
+    "name": "春節初一",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-02-18",
+    "name": "春節初二",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-02-19",
+    "name": "春節初三",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-02-20",
+    "name": "除夕及春節補假",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": true
+  },
+  {
+    "date": "2026-02-27",
+    "name": "和平紀念日補假",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": true
+  },
+  {
+    "date": "2026-02-28",
+    "name": "和平紀念日",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-04-03",
+    "name": "兒童節補假",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": true
+  },
+  {
+    "date": "2026-04-04",
+    "name": "兒童節",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-04-05",
+    "name": "清明節",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-04-06",
+    "name": "清明節補假",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": true
+  },
+  {
+    "date": "2026-05-01",
+    "name": "勞動節",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-06-19",
+    "name": "端午節",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-09-25",
+    "name": "中秋節",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-09-28",
+    "name": "孔子誕辰紀念日／教師節",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-10-09",
+    "name": "國慶日補假",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": true
+  },
+  {
+    "date": "2026-10-10",
+    "name": "國慶日",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-10-25",
+    "name": "臺灣光復暨金門古寧頭大捷紀念日",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2026-10-26",
+    "name": "臺灣光復紀念日補假",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": true
+  },
+  {
+    "date": "2026-11-28",
+    "name": "地方公職人員選舉及公民投票投票日（僅具投票權且該日原屬工作日者放假，不補假）",
+    "source": "https://web.cec.gov.tw/api/file/45d8e965-f63a-46d5-b636-7d81e47cf4d1.pdf",
+    "observed": false
+  },
+  {
+    "date": "2026-12-25",
+    "name": "行憲紀念日",
+    "source": "https://www.dgpa.gov.tw/information?uid=41&pid=12573",
+    "observed": false
+  },
+  {
+    "date": "2027-01-01",
+    "name": "中華民國開國紀念日",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-02-04",
+    "name": "春節假期（除夕前一日）",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-02-05",
+    "name": "除夕",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-02-06",
+    "name": "春節初一",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-02-07",
+    "name": "春節初二",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-02-08",
+    "name": "春節初三",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-02-09",
+    "name": "春節補假",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": true
+  },
+  {
+    "date": "2027-02-10",
+    "name": "春節補假",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": true
+  },
+  {
+    "date": "2027-02-28",
+    "name": "和平紀念日",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-03-01",
+    "name": "和平紀念日補假",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": true
+  },
+  {
+    "date": "2027-04-04",
+    "name": "兒童節",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-04-05",
+    "name": "清明節",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-04-06",
+    "name": "兒童節補假",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": true
+  },
+  {
+    "date": "2027-04-30",
+    "name": "勞動節補假",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": true
+  },
+  {
+    "date": "2027-05-01",
+    "name": "勞動節",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-06-09",
+    "name": "端午節",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-09-15",
+    "name": "中秋節",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-09-28",
+    "name": "孔子誕辰紀念日／教師節",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-10-10",
+    "name": "國慶日",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-10-11",
+    "name": "國慶日補假",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": true
+  },
+  {
+    "date": "2027-10-25",
+    "name": "臺灣光復暨金門古寧頭大捷紀念日",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-12-24",
+    "name": "行憲紀念日補假",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": true
+  },
+  {
+    "date": "2027-12-25",
+    "name": "行憲紀念日",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": false
+  },
+  {
+    "date": "2027-12-31",
+    "name": "117年開國紀念日補假",
+    "source": "https://www.dgpa.gov.tw/uploads/dgpa/files/202609/116%E5%B9%B4%E8%BE%A6%E5%85%AC%E6%97%A5%E6%9B%86%E8%A1%A8-5.pdf",
+    "observed": true
+  }
+]

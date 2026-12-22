@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.DS_Store
+*.local
+.impeccable/review/
+.impeccable/config.local.json
+*.clinic-roster.json
+排班備份*.json
+.gstack/
+# 舊版原始檔，只留在本機
+legacy/
+.codex/
