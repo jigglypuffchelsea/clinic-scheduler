@@ -32,7 +32,14 @@ export interface Staff {
   nightRestricted: boolean;
   /** 每月應休天數；null = 依行事曆自動計算 */
   monthlyOffDays: number | null;
+  /**
+   * 只有醫師會有：和跟診助理的搭配。key = 助理代碼；fixed = 固定搭配、no = 不搭配，沒列出來的 = 可以。
+   * 只在 config.pairing 打開時有作用。這是內部設定，不寫進排休連結，也不印在班表上。
+   */
+  pairing?: Record<string, PairPref>;
 }
+
+export type PairPref = 'fixed' | 'no';
 
 export interface SessionDef {
   id: SessionId;
@@ -79,6 +86,8 @@ export interface ClinicConfig {
   overtimeConsent: boolean;
   /** 以前的門診設定，依 until 由早到晚。沒改過就沒有 */
   history?: ConfigEra[];
+  /** 醫師固定搭配跟診助理：班表一組一組顯示，自動排班照每位醫師的搭配設定排。沒寫 = 關 */
+  pairing?: boolean;
 }
 
 export interface Assignment {
@@ -88,6 +97,11 @@ export interface Assignment {
   floaters: string[];
   /** 鎖定後，重新自動排班不會動這一診 */
   locked?: boolean;
+  /**
+   * 醫師代碼 → 跟診的人（助理或流動）。只有搭配模式會寫：自動排班排出來的，和主管自己指定的。
+   * 「誰上班」仍以上面四份名單為準；這裡對不上名單的會被忽略，沒寫到的由 pairing.ts 推算。
+   */
+  pairs?: Record<string, string[]>;
 }
 
 export type DayPlan = Record<SessionId, Assignment>;
@@ -112,6 +126,7 @@ export type RuleId =
   // 診所自訂
   | 'C-ASSIST' // 每位醫師配幾位跟診助理
   | 'C-RECEPTION' // 看診醫師超過幾位，要兩位櫃檯
+  | 'C-PAIR' // 醫師和跟診助理的搭配（只在搭配模式檢查）
   | 'C-DAILY' // 每人每天最多幾診
   | 'C-STREAK' // 最多連續上班幾天
   | 'C-LEAVE' // 排到已經排休的人
@@ -196,7 +211,8 @@ export interface StaffStats {
 }
 
 export interface AppState {
-  schemaVersion: 1;
+  /** 2 = 加了醫師和跟診助理的搭配。1 的資料照樣讀得進來 */
+  schemaVersion: 2;
   staff: Staff[];
   config: ClinicConfig;
   rules: RuleSettings;

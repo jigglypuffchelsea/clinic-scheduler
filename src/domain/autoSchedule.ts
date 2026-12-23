@@ -32,6 +32,7 @@ import {
 } from './core';
 import { ROLE_LABEL } from './defaults';
 import { leaveKey } from './leave';
+import { pairSession, pairsToStore, prefOf } from './pairing';
 import { evaluateMonth } from './rules';
 import type { AppState, Assignment, AutoScheduleResult, DayPlan, ISODate, RuleId, SessionId, Staff, YM } from './types';
 import { SESSION_IDS } from './types';
@@ -90,6 +91,7 @@ const cloneAssignment = (a: Assignment): Assignment => ({
   receptionists: [...(a.receptionists ?? [])],
   floaters: [...(a.floaters ?? [])],
   ...(a.locked ? { locked: true } : {}),
+  ...(a.pairs ? { pairs: Object.fromEntries(Object.entries(a.pairs).map(([d, list]) => [d, [...list]])) } : {}),
 });
 
 const WEEKDAY_CHAR = '日一二三四五六';
@@ -122,6 +124,13 @@ interface Slot {
   bit: number;
   /** 每個位置排的人（people 的索引），-1 = 還沒人 */
   seats: number[];
+  /** 以下三項只有搭配模式的助理位置才有 */
+  /** 每個位置是哪位醫師的（和 seats 一一對應） */
+  docs?: string[];
+  /** 每個位置不能排的人（people 的索引為 1 的不排）；沒有限制的位置是 null */
+  bans?: (Uint8Array | null)[];
+  /** 已經先排好的固定搭配（people 的索引）。不在 seats 裡，後面的步驟不會去動 */
+  held?: number[];
 }
 
 class RoleSolver {
@@ -257,6 +266,17 @@ class RoleSolver {
     p.pen += row[next] - row[old];
   }
 
+  /** 搭配模式的固定搭配：直接排進去，並更新這個人的累計 */
+  place(p: Person, i: number, bit: number): void {
+    this.add(p, i, bit);
+  }
+
+  /** 搭配模式：這個人能不能坐這個位置（和那位醫師是不是設定為不搭配）。沒開搭配時一律可以 */
+  private allowed(slot: Slot, k: number, pi: number): boolean {
+    const ban = slot.bans?.[k];
+    return !ban || !ban[pi];
+  }
+
   /** 個人部分的扣分 */
   private cost(p: Person): number {
     const hours = p.minutes / 60;
@@ -311,12 +331,12 @@ class RoleSolver {
     );
   }
 
-  /** 找出加這一診後扣分增加最少的人；沒有人能排就回傳 -1 */
-  private bestFor(slot: Slot, order: number[], exclude = -1): number {
+  /** 找出加這一診後扣分增加最少的人；沒有人能排就回傳 -1。k = 要坐的位置 */
+  private bestFor(slot: Slot, order: number[], exclude: number, k: number): number {
     let best = -1;
     let bestDelta = Infinity;
     for (const pi of order) {
-      if (pi === exclude) continue;
+      if (pi === exclude || !this.allowed(slot, k, pi)) continue;
       const p = this.people[pi];
       if (!this.canAdd(p, slot.i, slot.bit)) continue;
       const before = this.cost(p) + this.group();
@@ -349,7 +369,7 @@ class RoleSolver {
     for (const slot of this.slots) {
       for (let k = 0; k < slot.seats.length; k++) {
         if (slot.seats[k] >= 0) continue;
-        const pi = this.bestFor(slot, order);
+        const pi = this.bestFor(slot, order, -1, k);
         if (pi < 0) continue;
         this.add(this.people[pi], slot.i, slot.bit);
         slot.seats[k] = pi;
@@ -377,7 +397,7 @@ class RoleSolver {
     for (const slot of this.slots) {
       for (let k = 0; k < slot.seats.length; k++) {
         if (slot.seats[k] >= 0) continue;
-        const direct = this.bestFor(slot, order);
+        const direct = this.bestFor(slot, order, -1, k);
         if (direct >= 0) {
           this.add(this.people[direct], slot.i, slot.bit);
           slot.seats[k] = direct;
@@ -392,7 +412,7 @@ class RoleSolver {
     const span = 14;
     for (const qi of order) {
       const q = this.people[qi];
-      if (q.leave[slot.i] || q.work[slot.i] & slot.bit) continue;
+      if (q.leave[slot.i] || q.work[slot.i] & slot.bit || !this.allowed(slot, k, qi)) continue;
       for (let j = Math.max(this.ms, slot.i - span); j <= Math.min(this.me, slot.i + span); j++) {
         const held = this.seatsOn(qi, j);
         if (!held.length) continue;
@@ -408,7 +428,7 @@ class RoleSolver {
             this.add(q, slot.i, slot.bit);
             for (const [si, sk] of group) {
               this.budget -= this.people.length;
-              const r = this.bestFor(this.slots[si], order, qi);
+              const r = this.bestFor(this.slots[si], order, qi, sk);
               if (r < 0) {
                 ok = false;
                 break;
@@ -444,7 +464,7 @@ class RoleSolver {
     const order = this.people.map((_, idx) => idx).sort((a, b) => this.people[a].minutes - this.people[b].minutes || a - b);
     for (const qi of order) {
       const q = this.people[qi];
-      if (q.leave[slot.i] || q.work[slot.i] & slot.bit) continue;
+      if (q.leave[slot.i] || q.work[slot.i] & slot.bit || !this.allowed(slot, k, qi)) continue;
       // 先試同一天，再由近到遠
       for (let dist = 0; dist <= span; dist++) {
         for (const j of dist === 0 ? [slot.i] : [slot.i - dist, slot.i + dist]) {
@@ -508,7 +528,7 @@ class RoleSolver {
         const qi = Math.floor(rng() * n);
         if (qi === pi) continue;
         const q = this.people[qi];
-        if (q.work[slot.i] & slot.bit) continue;
+        if (q.work[slot.i] & slot.bit || !this.allowed(slot, k, qi)) continue;
         if (pi < 0) {
           if (this.canAdd(q, slot.i, slot.bit)) {
             this.add(q, slot.i, slot.bit);
@@ -543,12 +563,15 @@ class RoleSolver {
         }
         if (si2 === si) continue;
         const slot2 = this.slots[si2];
+        // 搭配模式下，位置可能全部先排給固定搭配了，沒有可以換的
+        if (!slot2.seats.length) continue;
         const k2 = Math.floor(rng() * slot2.seats.length);
         const qi = slot2.seats[k2];
         if (qi < 0 || qi === pi) continue;
         const p = this.people[pi];
         const q = this.people[qi];
         if (p.work[slot2.i] & slot2.bit || q.work[slot.i] & slot.bit) continue;
+        if (!this.allowed(slot2, k2, pi) || !this.allowed(slot, k, qi)) continue;
         const before = this.pair(p, q);
         this.remove(p, slot.i, slot.bit);
         this.remove(q, slot2.i, slot2.bit);
@@ -578,6 +601,7 @@ class RoleSolver {
         if (q.work[slot.i] || q.leave[slot.i]) continue;
         const p = this.people[pi];
         const held = this.seatsOn(pi, slot.i);
+        if (held.some(([hs, hk]) => !this.allowed(this.slots[hs], hk, qi))) continue;
         const before = this.pair(p, q);
         for (const [hs] of held) this.remove(p, slot.i, this.slots[hs].bit);
         let done = 0;
@@ -609,7 +633,7 @@ class RoleSolver {
           for (let qi = 0; qi < n; qi++) {
             if (qi === pi) continue;
             const q = this.people[qi];
-            if (q.work[slot.i] & slot.bit) continue;
+            if (q.work[slot.i] & slot.bit || !this.allowed(slot, k, qi)) continue;
             const before = this.pair(p, q);
             this.remove(p, slot.i, slot.bit);
             if (this.canAdd(q, slot.i, slot.bit)) {
@@ -630,12 +654,16 @@ class RoleSolver {
   }
 
   /** 這個位置為什麼沒人能排：各種原因的人數 */
-  explain(slot: Slot): { leave: number; daily: number; rest: number; streak: number; other: number } {
-    const out = { leave: 0, daily: 0, rest: 0, streak: 0, other: 0 };
+  explain(slot: Slot): { leave: number; daily: number; rest: number; streak: number; pair: number; other: number } {
+    const out = { leave: 0, daily: 0, rest: 0, streak: 0, pair: 0, other: 0 };
+    // 搭配模式：空著的位置如果每一個都不能排這個人，原因就是搭配設定
+    const empty = slot.seats.flatMap((v, k) => (v === SEAT_EMPTY ? [k] : []));
+    const paired = (pi: number): boolean => empty.length > 0 && empty.every((k) => !this.allowed(slot, k, pi));
     const before = new Sink(true);
     const after = new Sink(true);
     const { ctx } = this;
-    for (const p of this.people) {
+    for (let pi = 0; pi < this.people.length; pi++) {
+      const p = this.people[pi];
       const old = p.work[slot.i];
       if (old & slot.bit) continue;
       if (p.leave[slot.i]) {
@@ -644,6 +672,10 @@ class RoleSolver {
       }
       if (p.pr.clinic && ctx.p.on['C-DAILY'] && ctx.mi[slot.i][old].count >= ctx.p.dailyMax) {
         out.daily++;
+        continue;
+      }
+      if (paired(pi)) {
+        out.pair++;
         continue;
       }
       before.reset();
@@ -776,8 +808,63 @@ export function autoSchedule(state: AppState, ym: YM, seed?: number): AutoSchedu
     return slots;
   };
 
+  const assistants = makePeople('assistant');
+  const assistantSlots = makeSlots('assistant');
+
+  // 搭配模式：每個助理位置屬於一位醫師。設定為不搭配的人不能坐那個位置；
+  // 固定搭配的助理先排給自己的醫師（排休、排滿、會違規或會休不到應休天數就不排，那個位置照一般方式找人代班）。
+  // 先排好的人不放進 seats，後面的補缺、微調都不會把他換走。
+  if (params.pairing) {
+    const k = params.assist;
+    const banOf = new Map<string, Uint8Array | null>();
+    const fixedOf = new Map<string, number[]>();
+    for (const d of state.staff) {
+      if (d.role !== 'doctor' || !d.pairing) continue;
+      let ban: Uint8Array | null = null;
+      const fixed: number[] = [];
+      assistants.forEach((person, pi) => {
+        const pref = prefOf(d, person.staff);
+        if (pref === 'no') (ban ??= new Uint8Array(assistants.length))[pi] = 1;
+        else if (pref === 'fixed') fixed.push(pi);
+      });
+      banOf.set(d.id, ban);
+      fixedOf.set(d.id, fixed);
+    }
+    const probe = new RoleSolver(ctx, ms, me, assistants, [], rng);
+    for (const slot of assistantSlots) {
+      const doctors = days[ctx.iso[slot.i]][slot.sid].doctors;
+      const held: number[] = [];
+      const open: string[] = [];
+      slot.seats.forEach((_, seat) => {
+        const d = doctors[Math.floor(seat / k)];
+        // 當天已經在上班的優先（同一天跟同一位醫師、也不會多跑一天），再來是這個月上得少的
+        const candidates = (fixedOf.get(d) ?? [])
+          .filter((pi) => !held.includes(pi))
+          .sort((x, y) => {
+            const px = assistants[x];
+            const py = assistants[y];
+            return (py.work[slot.i] ? 1 : 0) - (px.work[slot.i] ? 1 : 0) || px.minutes - py.minutes || x - y;
+          });
+        const pick = candidates.find((pi) => {
+          const person = assistants[pi];
+          return (person.work[slot.i] !== 0 || person.days < person.cap) && probe.canAdd(person, slot.i, slot.bit);
+        });
+        if (pick === undefined) {
+          open.push(d);
+          return;
+        }
+        probe.place(assistants[pick], slot.i, slot.bit);
+        held.push(pick);
+      });
+      slot.seats = new Array<number>(open.length).fill(SEAT_EMPTY);
+      slot.docs = open;
+      slot.bans = open.map((d) => banOf.get(d) ?? null);
+      slot.held = held;
+    }
+  }
+
   const solvers = {
-    assistant: new RoleSolver(ctx, ms, me, makePeople('assistant'), makeSlots('assistant'), rng),
+    assistant: new RoleSolver(ctx, ms, me, assistants, assistantSlots, rng),
     reception: new RoleSolver(ctx, ms, me, makePeople('reception'), makeSlots('reception'), rng),
   };
   for (const role of ['assistant', 'reception'] as const) {
@@ -843,7 +930,7 @@ export function autoSchedule(state: AppState, ym: YM, seed?: number): AutoSchedu
   for (const role of ['assistant', 'reception'] as const) {
     const solver = solvers[role];
     for (const slot of solver.slots) {
-      const ids = slot.seats.filter((pi) => pi >= 0).map((pi) => solver.people[pi].staff.id);
+      const ids = [...(slot.held ?? []), ...slot.seats.filter((pi) => pi >= 0)].map((pi) => solver.people[pi].staff.id);
       const asg = days[ctx.iso[slot.i]][slot.sid];
       if (role === 'assistant') asg.assistants = ids.sort(byOrder);
       else asg.receptionists = ids.sort(byOrder);
@@ -867,6 +954,7 @@ export function autoSchedule(state: AppState, ym: YM, seed?: number): AutoSchedu
         a.staffId !== null &&
         a.ruleId !== 'C-ASSIST' &&
         a.ruleId !== 'C-RECEPTION' &&
+        a.ruleId !== 'C-PAIR' &&
         !baseline.has(a.id) &&
         staffById.get(a.staffId)?.role !== 'doctor',
     );
@@ -880,6 +968,19 @@ export function autoSchedule(state: AppState, ym: YM, seed?: number): AutoSchedu
         asg.assistants = asg.assistants.filter((id) => id !== a.staffId);
         asg.receptionists = asg.receptionists.filter((id) => id !== a.staffId);
         asg.floaters = asg.floaters.filter((id) => id !== a.staffId);
+      }
+    }
+  }
+
+  // 搭配模式：把這一診誰跟誰記下來。人已經排定，這裡只決定怎麼配：固定搭配的在一起，其餘照順序。
+  // 之後就算改了搭配設定，已經排好的班表也不會自己換組合。
+  if (params.pairing) {
+    for (const date of dates) {
+      for (const sid of SESSION_IDS) {
+        const asg = days[date][sid];
+        if (asg.locked) continue;
+        const pairs = pairsToStore(pairSession(asg, staffById, params.assist, false).rows);
+        if (pairs) asg.pairs = pairs;
       }
     }
   }
@@ -939,6 +1040,7 @@ export function autoSchedule(state: AppState, ym: YM, seed?: number): AutoSchedu
       if (why.daily) parts.push(`${why.daily} 位當天已排滿 ${params.dailyMax} 診`);
       if (why.rest) parts.push(`${why.rest} 位再排就休不到每 7 天 2 天`);
       if (why.streak) parts.push(`${why.streak} 位會連續上班太多天`);
+      if (why.pair) parts.push(`${why.pair} 位和這一診醫師的搭配設定不符`);
       if (why.other) parts.push(`${why.other} 位會超過工時或休息時間的規定`);
       shortSlots.push(
         `${mdOf(date)}${sessionLabel(slot.sid)}缺 ${sh.missing} 位${ROLE_LABEL[role]}${parts.length ? `：其餘的人 ${parts.join('、')}` : '：沒有可排的人'}。`,

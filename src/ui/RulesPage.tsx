@@ -19,7 +19,7 @@ export function RulesPage() {
       <p class="lead">改了馬上重算。每條旁邊的數字是 {ymLabel(ym.value)}觸發了幾次。</p>
 
       <Group title="診所自己的規則" note="這些是你們內部的約定，隨時可以改或關掉。">
-        {defs.filter((d) => d.source === 'clinic').map((d) => <RuleRow key={d.id} def={d} hits={count(d.id)} />)}
+        {defs.filter((d) => d.source === 'clinic' && (d.id !== 'C-PAIR' || config.pairing)).map((d) => <RuleRow key={d.id} def={d} hits={count(d.id)} />)}
       </Group>
 
       <Group title="工時制度" note="變形工時要先經工會同意；沒有工會的，要經勞資會議同意。部分工時人員不能用變形工時，系統會自動改用一般工時檢查。">

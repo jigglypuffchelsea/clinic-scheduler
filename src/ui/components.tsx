@@ -6,12 +6,12 @@ import { Icon } from './icons';
 import { state, toastMsg, undo, ym } from './store';
 
 export function Segmented<T extends string>({ value, options, onChange, label }: {
-  value: T; options: { id: T; label: string; badge?: number }[]; onChange: (v: T) => void; label: string;
+  value: T; options: { id: T; label: string; badge?: number; tone?: 'good' | 'bad' }[]; onChange: (v: T) => void; label: string;
 }) {
   return (
     <div class="segmented" role="group" aria-label={label}>
       {options.map((o) => (
-        <button key={o.id} type="button" aria-pressed={o.id === value} onClick={() => onChange(o.id)}>
+        <button key={o.id} type="button" class={o.tone} aria-pressed={o.id === value} onClick={() => onChange(o.id)}>
           {o.label}{o.badge ? <span class="seg-badge">{o.badge}</span> : null}
         </button>
       ))}

@@ -96,6 +96,28 @@ const run = async ([name, opt]) => {
     const days = p.locator('.lcal button:not([disabled]), .leave-cal button:not([disabled])'); for (const i of [2, 6, 11]) await days.nth(i).click();
     await snap('15員工-選好', true);
   } catch (e) { lines.push({ dev: name, state: '員工端', bad: ['腳本走不下去：' + String(e.message).split('\n')[0].slice(0, 110)] }); }
+  // 搭配模式：打開開關、設好固定和不搭配、換成三個字的名字（真實名單的長度）再排一次，同一台裝置把班表、編輯、總表、設定再量一遍
+  try {
+    await p.evaluate(() => localStorage.clear()); await open('#/roster');
+    await p.evaluate(() => {
+      const k = 'clinic-scheduler.v1', s = JSON.parse(localStorage.getItem(k)), family = ['王', '李', '陳', '林', '張', '黃', '吳', '劉', '蔡'], given = { doctor: '大同', assistant: '小華', reception: '美玲', floater: '小明' }, n = {};
+      s.config.pairing = true;
+      for (const x of s.staff) { n[x.role] = (n[x.role] ?? 0) + 1; x.name = family[(n[x.role] - 1) % family.length] + given[x.role]; if (x.id === 'd1') x.pairing = { a1: 'fixed', a2: 'no' }; if (x.id === 'd2') x.pairing = { a2: 'fixed' }; }
+      localStorage.setItem(k, JSON.stringify(s));
+    });
+    await open('#/roster'); await p.getByRole('button', { name: '自動排班', exact: true }).click(); await p.waitForTimeout(200);
+    const again = p.locator('.sheet').getByRole('button', { name: '整個月重排' }); if (await again.count()) await again.click(); await p.waitForTimeout(400);
+    const pairs = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('clinic-scheduler.v1')).schedule).flatMap((d) => Object.values(d)).filter((a) => a.pairs).length);
+    if (!pairs) lines.push({ dev: name, state: '搭配模式', bad: ['排完沒有任何一診寫入搭配'] });
+  } catch (e) { lines.push({ dev: name, state: '搭配模式', bad: ['腳本走不下去：' + String(e.message).split('\n')[0].slice(0, 110)] }); }
+  await step('16搭配-班表', '#/roster', null, true);
+  await step('17搭配-點一診', '#/roster', async () => {
+    if (wide) await p.locator('.day .slot').nth(8).click(); else { await p.locator('.cday', { hasText: /^11/ }).click(); await p.waitForTimeout(250); await p.locator('.day-detail .row-btn').last().click(); }
+    await p.waitForTimeout(200); await p.locator('.pair-line .link').first().click();
+  });
+  await step('18搭配-總表', '#/roster', async () => { await p.locator('.segmented button', { hasText: '總表' }).click(); });
+  await step('19搭配-設定', '#/settings', async () => { await p.locator('.switch[aria-label="醫師固定搭配跟診助理"]').scrollIntoViewIfNeeded(); });
+  await step('20搭配-醫師設定', '#/settings', async () => { await p.getByRole('button', { name: /的跟診搭配/ }).first().click(); await p.locator('.pair-options').scrollIntoViewIfNeeded(); });
   if (errs.length) lines.push({ dev: name, state: '程式錯誤', bad: errs });
   await c.close(); return lines;
 };

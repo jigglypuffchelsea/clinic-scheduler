@@ -3,12 +3,13 @@ import { autoOffTarget } from '../domain/core';
 import { altWeekOf, HOLIDAY_YEARS, HOLIDAYS, monthDates, weekdayOf } from '../domain/calendar';
 import { defaultState, ROLE_LABEL } from '../domain/defaults';
 import { normalizeState } from '../domain/normalize';
-import type { AppState, ConfigEra, DoctorSlot, Role, SessionId, Staff, Weekday } from '../domain/types';
+import { dropPairingOf } from '../domain/pairing';
+import type { AppState, ConfigEra, DoctorSlot, PairPref, Role, SessionId, Staff, Weekday } from '../domain/types';
 import { SESSION_IDS } from '../domain/types';
-import { Group, Row, SessionTag, Sheet, Switch } from './components';
+import { Group, Row, Segmented, SessionTag, Sheet, Switch } from './components';
 import { md, ymLabel } from './format';
 import { Icon } from './icons';
-import { commit, download, keepPrevious, type Meta, meta, peopleIn, previousState, select, staffById, state, toast, today, ym } from './store';
+import { commit, download, keepPrevious, type Meta, meta, pairingOn, peopleIn, previousState, select, staffById, state, toast, today, ym } from './store';
 
 const ROLES: Role[] = ['doctor', 'assistant', 'reception', 'floater'];
 const PREFIX: Record<Role, string> = { doctor: 'd', assistant: 'a', reception: 'r', floater: 'f' };
@@ -49,6 +50,23 @@ function changeHours(patch: Hours): void {
 const sameName = (name: string, id: string): boolean => state.value.staff.some((s) => s.active && s.id !== id && s.name === name);
 const setStaff = (id: string, patch: Partial<Staff>) => commit({ ...state.value, staff: state.value.staff.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
 
+/** 打開或關掉搭配模式。關掉只拿掉開關，每位醫師的設定和班表上的搭配都留著 */
+function setPairing(on: boolean): void {
+  const { pairing: _, ...rest } = state.value.config;
+  commit({ ...state.value, config: on ? { ...rest, pairing: true } : rest });
+}
+/** 一位醫師的搭配設定，寫成一句話 */
+function pairingSummary(d: Staff): string {
+  const names = (pref: PairPref) => state.value.staff.filter((a) => a.active && a.role === 'assistant' && d.pairing?.[a.id] === pref).map((a) => a.name);
+  const fixed = names('fixed'), no = names('no');
+  return [fixed.length ? `固定：${fixed.join('、')}` : '', no.length ? `不搭配：${no.join('、')}` : ''].filter(Boolean).join('；') || '每位助理都可以搭配';
+}
+function setPref(d: Staff, assistantId: string, pref: PairPref | 'ok'): void {
+  const { [assistantId]: _, ...rest } = d.pairing ?? {}, next = pref === 'ok' ? rest : { ...rest, [assistantId]: pref };
+  const { pairing: __, ...base } = d;
+  commit({ ...state.value, staff: state.value.staff.map((p) => (p.id !== d.id ? p : Object.keys(next).length ? { ...base, pairing: next } : base)) });
+}
+
 function addStaff(role: Role): void {
   // 代碼用亂數、不重複使用：離職的人以前傳的回傳碼，不能被算到新人頭上
   const used = new Set(state.value.staff.map((s) => s.id));
@@ -72,7 +90,9 @@ function removeStaff(id: string): void {
   const leaves = Object.fromEntries(Object.entries(s.leaves).filter(([, l]) => l.staffId !== id || (used && l.ym <= today().slice(0, 7))));
   const doctorPattern = structuredClone(s.config.doctorPattern);
   for (const d of WEEK) for (const x of SESSION_IDS) doctorPattern[d][x] = doctorPattern[d][x].filter((slot) => slot.staffId !== id);
-  commit({ ...s, schedule, leaves, config: { ...s.config, doctorPattern }, staff: used ? s.staff.map((p) => (p.id === id ? { ...p, active: false } : p)) : s.staff.filter((p) => p.id !== id) });
+  // 其他醫師對這個人的搭配設定一起清掉，不留一筆看不到也改不到的資料
+  const staff = dropPairingOf(used ? s.staff.map((p) => (p.id === id ? { ...p, active: false } : p)) : s.staff.filter((p) => p.id !== id), id);
+  commit({ ...s, schedule, leaves, config: { ...s.config, doctorPattern }, staff });
   editingStaff.value = null;
   toast(`${used ? '已停用，過去的班表會保留' : '已移除'}${future.length ? `。空出 ${future.length} 天的班，請重新排` : ''}`, true);
 }
@@ -110,6 +130,8 @@ export function SettingsPage() {
           }}>恢復</button></Row>)}
         </Group>
       ) : null}
+
+      <PairingGroup />
 
       <Group title="診別時間" note="工時照這裡的起訖時間計算。">
         {SESSION_IDS.map((id) => (
@@ -197,6 +219,44 @@ async function restore(input: HTMLInputElement): Promise<void> {
 
 const HTTPS = /^https:\/\/[^\s#]+$/;
 /** 備份檔附帶的設定：回傳期限、員工連結網址、備份日期。舊備份沒有這段就略過 */
+function PairingGroup() {
+  const { staff, rules } = state.value, on = pairingOn.value, doctors = staff.filter((s) => s.role === 'doctor' && s.active);
+  const set = rules['C-ASSIST'].value ?? 1, used = Math.max(1, Math.ceil(set - 1e-9));
+  return (
+    <Group title="跟診搭配" note={on ? <>點醫師，設定哪位助理固定搭配、哪位不搭配。固定搭配的助理排休、當天排滿或會超時的時候，系統會找別人代班，班表上標「代」。{set !== used ? `「跟診助理人數」目前設 ${set} 位，搭配模式下以每位醫師 ${used} 位計算。` : ''}</> : undefined}>
+      <Row title="醫師固定搭配跟診助理" note="一位醫師固定配一位助理的診所（例如牙科）可以打開：班表改成一組一組顯示，自動排班也照每位醫師的搭配排。關掉只是不顯示，設定和班表都會留著。">
+        <Switch label="醫師固定搭配跟診助理" checked={on} onChange={setPairing} />
+      </Row>
+      {on ? doctors.map((d) => (
+        <button key={d.id} type="button" class="row row-btn" aria-label={`${d.name}的跟診搭配：${pairingSummary(d)}`} onClick={() => (editingStaff.value = d.id)}>
+          <span class="row-text"><span class="row-title">{d.name}</span><span class="row-note">{pairingSummary(d)}</span></span><Icon name="right" size={18} />
+        </button>
+      )) : null}
+      {on && !doctors.length ? <p class="row muted">先在上面新增醫師</p> : null}
+    </Group>
+  );
+}
+
+/** 醫師的設定裡：每位跟診助理選「可以、固定、不搭配」 */
+function PairingOptions({ s }: { s: Staff }) {
+  const assistants = state.value.staff.filter((a) => a.role === 'assistant' && a.active);
+  return (
+    <section class="pair-options" aria-labelledby="pair-options-title">
+      <h3 id="pair-options-title">跟診搭配</h3>
+      <div class="group-body flat">
+        {assistants.map((a) => (
+          <Row key={a.id} title={a.name}>
+            <Segmented label={`${s.name}和${a.name}的搭配`} value={s.pairing?.[a.id] ?? 'ok'} onChange={(v) => setPref(s, a.id, v)}
+              options={[{ id: 'ok', label: '可以' }, { id: 'fixed', label: '固定', tone: 'good' }, { id: 'no', label: '不搭配', tone: 'bad' }]} />
+          </Row>
+        ))}
+        {!assistants.length ? <p class="row muted">還沒有跟診助理</p> : null}
+      </div>
+      <p class="group-note">固定：自動排班會先把他排給這位醫師。不搭配：自動排班不會把他排給這位醫師，手動排了會提醒。自動排好的班表不會跟著設定變，要重新排班才會套用。</p>
+    </section>
+  );
+}
+
 function readExtra(raw: unknown): Partial<Pick<Meta, 'deadline' | 'employeeUrl' | 'lastBackup'>> {
   const e = (raw as { extra?: { savedAt?: unknown; deadline?: unknown; employeeUrl?: unknown } } | null)?.extra;
   if (!e || typeof e !== 'object') return {};
@@ -256,6 +316,7 @@ function StaffSheet({ id }: { id: string }) {
         setStaff(id, { name });
       }} /><NameError /></label>
       <StaffOptions s={s} set={(patch) => setStaff(id, patch)} />
+      {s.role === 'doctor' && pairingOn.value ? <PairingOptions s={s} /> : null}
       {leaving.value === id ? (
         <div class="strip error confirm"><p>{s.name} 從明天起還有 {upcoming(id).length} 天的班，移除後會空出來，要重新找人。如果還要上班，等離職後再移除。</p>
           <div class="btn-row"><button type="button" class="btn" onClick={() => (leaving.value = null)}>先不要</button><button type="button" class="btn danger-fill" onClick={() => removeStaff(id)}>移除並空出這些班</button></div></div>

@@ -37,7 +37,7 @@ describe('備份檢查', () => {
   ])('%s：補成可用的資料，不會讓畫面壞掉', (_, fn) => usable(normalizeState(broken(fn))));
   it('只有骨架的檔案也能用', () => usable(normalizeState({ schemaVersion: 1, staff: [], config: { sessions: {}, openSessions: {}, doctorPattern: {} }, schedule: {}, leaves: {} })));
   it.each<[string, unknown]>([
-    ['null', null], ['陣列', []], ['別的 JSON', { a: 1 }], ['版本不同', broken((s) => { s.schemaVersion = 2; })],
+    ['null', null], ['陣列', []], ['別的 JSON', { a: 1 }], ['版本比這一頁新', broken((s) => { s.schemaVersion = 3; })], ['沒有版本', broken((s) => { delete s.schemaVersion; })],
     ['人員沒有職務', broken((s) => delete s.staff[0].role)], ['人員代碼重複', broken((s) => { s.staff[1].id = s.staff[0].id; })],
   ])('%s：整份拒絕', (_, v) => expect(normalizeState(v)).toBeNull());
   it('法定規則不能靠改備份檔關掉', () => {

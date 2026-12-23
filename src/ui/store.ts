@@ -5,6 +5,7 @@ import { autoSchedule } from '../domain/autoSchedule';
 import { defaultState } from '../domain/defaults';
 import { leaveKey } from '../domain/leave';
 import { normalizeState } from '../domain/normalize';
+import { pairSession, pairsToStore, type SessionPairs } from '../domain/pairing';
 import { evaluateMonth, staffStats } from '../domain/rules';
 import type { AppState, Assignment, DayPlan, ISODate, Role, SessionId, Staff, YM } from '../domain/types';
 import { SESSION_IDS } from '../domain/types';
@@ -83,7 +84,7 @@ export function startPersistence(): void {
   persisting = true;
   const first = raw(KEY);
   // 較新版本存的資料：這一頁看不懂，但資料沒有壞，完全不碰它
-  if (first && Number(read<{ schemaVersion?: unknown }>(KEY)?.schemaVersion) > 1) paused.value = 'newer';
+  if (first && Number(read<{ schemaVersion?: unknown }>(KEY)?.schemaVersion) > 2) paused.value = 'newer';
   else if (first && !normalizeState(read(KEY))) {
     // 已經有另一份還沒處理，或空間不足存不下，就先不存檔，兩份都不蓋掉
     try { if ((raw(BROKEN_KEY) ?? first) !== first) throw new Error('occupied'); localStorage.setItem(BROKEN_KEY, first); localStorage.removeItem(KEY); } catch { paused.value = 'unread'; }
@@ -176,6 +177,12 @@ export function gaps(a: Assignment | undefined): { assistants: number; reception
   const p = params.value, s = sessionShortage(p, a, null);
   return { assistants: p.on['C-ASSIST'] ? s.shortAssistants : 0, receptionists: p.on['C-RECEPTION'] ? s.shortReceptionists : 0 };
 }
+/** 設定裡的開關：醫師固定搭配跟診助理 */
+export const pairingOn = computed(() => state.value.config.pairing === true);
+/** 這一診誰跟誰（只在搭配模式用） */
+export const pairsOf = (a: Assignment | undefined): SessionPairs => pairSession(a, staffById.value, params.value.assist);
+/** 「跟診助理人數」的提醒有開，才標示缺人 */
+export const showAssistGap = computed(() => params.value.on['C-ASSIST']);
 export function editSession(date: ISODate, session: SessionId, fn: (a: Assignment) => Assignment): void {
   const day = state.value.schedule[date] ?? emptyDay(), { locked, ...rest } = fn(day[session]);
   commit({ ...state.value, schedule: { ...state.value.schedule, [date]: { ...day, [session]: { ...rest, ...(locked ? { locked } : {}) } } } });
@@ -186,6 +193,33 @@ export function togglePerson(date: ISODate, session: SessionId, person: Staff): 
   editSession(date, session, (a) => ({
     ...a, locked: a.locked || keep, [f]: a[f].includes(person.id) ? a[f].filter((x) => x !== person.id) : [...a[f], person.id],
   }));
+}
+/**
+ * 搭配模式：指定這位醫師這一診由誰跟診。
+ * - 那個人已經在這一診跟別的醫師：兩位醫師互換。
+ * - 那個人不在這一診：加進來；這位醫師原本的位置滿了，就換掉最後一位。
+ * 指定之後，這一診每位醫師的搭配都照畫面上的樣子記下來，之後不會被重新推算。
+ */
+export function pickHelper(date: ISODate, session: SessionId, doctorId: string, helper: Staff): void {
+  if (helper.role !== 'assistant' && helper.role !== 'floater') return;
+  const keep = monthFull(), k = params.value.assist;
+  editSession(date, session, (a) => {
+    const rows = new Map(pairsOf(a).rows.map((r) => [r.doctorId, r.helpers.map((h) => h.id)]));
+    const mine = rows.get(doctorId);
+    if (!mine || mine.includes(helper.id)) return a;
+    const out = mine.length >= k ? mine[mine.length - 1] : undefined, next = [...(out ? mine.slice(0, -1) : mine), helper.id];
+    let { assistants, floaters } = a;
+    if ([...assistants, ...floaters].includes(helper.id)) {
+      for (const [d, list] of rows) if (d !== doctorId && list.includes(helper.id)) rows.set(d, list.flatMap((x) => (x !== helper.id ? [x] : out ? [out] : [])));
+    } else {
+      assistants = assistants.filter((x) => x !== out); floaters = floaters.filter((x) => x !== out);
+      if (helper.role === 'assistant') assistants = [...assistants, helper.id]; else floaters = [...floaters, helper.id];
+    }
+    rows.set(doctorId, next);
+    const pairs = pairsToStore([...rows].map(([d, list]) => ({ doctorId: d, helpers: list.map((id) => ({ id, pref: 'ok' as const, sub: false })), missing: 0 })));
+    const { pairs: _, ...rest } = a;
+    return { ...rest, assistants, floaters, ...(pairs ? { pairs } : {}), locked: a.locked || keep };
+  });
 }
 /** 這個月排過了：明天以後每一天都有資料（前面幾天可能是月中才開始用，沒有紀錄） */
 const monthFull = (): boolean => {

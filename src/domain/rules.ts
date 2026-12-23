@@ -24,6 +24,7 @@ import {
 } from './core';
 import { HOUR_SYSTEMS, LAW_CONSTANTS, OVERTIME_LIMITS, ROLE_LABEL, RULE_DEF_BY_ID } from './defaults';
 import { offConflicts } from './leave';
+import { pairSession } from './pairing';
 import type {
   Alert,
   AppState,
@@ -591,6 +592,43 @@ function staffingAlerts(scope: MonthScope, out: Alert[]): void {
   }
 }
 
+/**
+ * 搭配模式：跟診的人和醫師設定為不搭配。
+ * 只說「和搭配設定不符」，不寫原因；這份設定是主管自己的，班表和警示上不解釋。
+ */
+function pairAlerts(scope: MonthScope, out: Alert[]): void {
+  const { ctx, ms, me } = scope;
+  const P = ctx.p;
+  if (!P.pairing || !P.on['C-PAIR']) return;
+  const staff = new Map(ctx.state.staff.map((s) => [s.id, s]));
+  const schedule = ctx.state.schedule;
+  for (let i = ms; i <= me; i++) {
+    if (!ctx.hasKey[i] || !ctx.openMask[i]) continue;
+    const plan = schedule[ctx.iso[i]];
+    for (const sid of SESSION_IDS) {
+      if (!(ctx.openMask[i] & BIT[sid])) continue;
+      for (const row of pairSession(plan[sid], staff, P.assist).rows) {
+        for (const h of row.helpers) {
+          if (h.pref !== 'no') continue;
+          out.push(
+            makeAlert(
+              ctx,
+              'C-PAIR',
+              'critical',
+              h.id,
+              i,
+              sid,
+              `${ctx.iso[i]}:${sid}:${row.doctorId}`,
+              `${md(ctx, i)}${sessionName(ctx, sid)}：${staff.get(row.doctorId)?.name ?? row.doctorId} 的跟診排了 ${staff.get(h.id)?.name ?? h.id}，和搭配設定不符`,
+              '點這一診換一位跟診的人。要改搭配設定，到「設定」點這位醫師。',
+            ),
+          );
+        }
+      }
+    }
+  }
+}
+
 /** 單獨一診就超過 4 小時：這是看診時間的設定問題，換人也解決不了，所以整間診所只出一則提醒 */
 function longSessionAlerts(scope: MonthScope, out: Alert[]): void {
   const { ctx, ms, me, tls, ym } = scope;
@@ -662,6 +700,7 @@ export function evaluateMonth(state: AppState, ym: YM): Alert[] {
   const out: Alert[] = [];
 
   staffingAlerts(scope, out);
+  pairAlerts(scope, out);
   offCapAlerts(scope, out);
   longSessionAlerts(scope, out);
 

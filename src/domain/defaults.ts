@@ -153,6 +153,19 @@ export const RULE_DEFS: RuleDef[] = [
     canDisable: true,
   },
   {
+    id: 'C-PAIR',
+    source: 'clinic',
+    severity: 'critical',
+    title: '醫師和跟診助理的搭配',
+    description: '跟診的人和這位醫師設定為不搭配時提醒。自動排班不會這樣排，手動調整時才會出現。',
+    article: null,
+    url: null,
+    defaultValue: null,
+    unit: null,
+    range: null,
+    canDisable: true,
+  },
+  {
     id: 'C-DAILY',
     source: 'clinic',
     severity: 'notice',
@@ -494,7 +507,7 @@ function defaultConfig(): ClinicConfig {
 /** 第一次開啟時的資料：舊版的人員與固定門診，班表與排休是空的 */
 export function defaultState(): AppState {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     staff: [
       ...makeStaff('d', '醫師', 'doctor', 9, false),
       ...makeStaff('a', '助理', 'assistant', 7, true),

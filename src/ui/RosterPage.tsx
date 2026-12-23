@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { addDays, addMonths, holidayOn, monthDates, observedHolidayOn, openSessionsOn, weekdayOf } from '../domain/calendar';
 import { leaveKey } from '../domain/leave';
 import { ROLE_LABEL } from '../domain/defaults';
-import type { Alert, ISODate, Role, SessionId, Severity } from '../domain/types';
+import type { Alert, Assignment, ISODate, Role, SessionId, Severity } from '../domain/types';
 import { SESSION_IDS } from '../domain/types';
 import { HolidayGap, Segmented, SessionTag, Sheet } from './components';
 import { SessionEditor } from './SessionEditor';
@@ -11,8 +11,8 @@ import { dayNum, holidayShort, longDate, md, num, SEVERITY, shortName, wd, ymLab
 import { Icon } from './icons';
 import { rosterRows, toCsv } from './rosterCsv';
 import {
-  activeStaff, alerts, asking, canUndo, clearMonth, download, gaps, goMonth, manualSlots, meta, monthPlanned, nameOf, peopleIn, requestAuto, rosterStaff, runAuto, select, selected,
-  state, stats, today, troubled, undo, ym,
+  activeStaff, alerts, asking, canUndo, clearMonth, download, gaps, goMonth, manualSlots, meta, monthPlanned, nameOf, pairingOn, pairsOf, peopleIn, requestAuto, rosterStaff, runAuto, select, selected,
+  showAssistGap, state, stats, today, troubled, undo, ym,
 } from './store';
 import { isNarrow } from './viewport';
 
@@ -254,6 +254,39 @@ const Names = ({ ids, label, missing = 0 }: { ids: string[]; label: string; miss
     <span class="names"><i>{label}</i><span>{ids.map((id) => <span key={id} class="nm">{shortName(nameOf(id))}</span>)}{missing ? <b class="miss">缺{missing}</b> : null}</span></span>
   ) : null;
 
+/**
+ * 搭配模式的「醫、助」兩行：一位醫師和跟診的人寫成一組（A＋E），一組不拆行。
+ * 代班用「代」字標示，不只靠顏色；沒搭配到醫師的助理另外列在「助」。
+ */
+const PairLines = ({ a }: { a: Assignment }) => {
+  const { rows, extra } = pairsOf(a), gap = showAssistGap.value;
+  return (
+    <>
+      {rows.length ? (
+        <span class="names pairs"><i>醫</i><span>{rows.map((r) => (
+          <span key={r.doctorId} class="pr"><span class="pri">
+            <span class="nm">{shortName(nameOf(r.doctorId))}</span>
+            {r.helpers.map((h, i) => (
+              <span key={h.id} class="hp"><span class="plus" aria-hidden="true">{i ? '、' : '+'}</span><span class="hn"><span class="ht">{shortName(nameOf(h.id))}</span>{h.sub ? <small class="sub">代</small> : null}</span></span>
+            ))}
+            {gap && r.missing ? <b class="hp miss"><span class="plus" aria-hidden="true">{r.helpers.length ? '、' : '+'}</span><span class="hn">缺{r.missing > 1 ? r.missing : ''}</span></b> : null}
+          </span></span>
+        ))}</span></span>
+      ) : null}
+      <Names label="助" ids={extra} />
+    </>
+  );
+};
+/** 讀給螢幕報讀器聽的搭配 */
+const pairText = (a: Assignment): string => {
+  const { rows, extra } = pairsOf(a);
+  return [
+    ...rows.map((r) => `${nameOf(r.doctorId)}${r.helpers.length ? `搭配${r.helpers.map((h) => nameOf(h.id) + (h.sub ? '（代班）' : '')).join('、')}` : showAssistGap.value ? '缺跟診助理' : ''}`),
+    ...(extra.length ? [`其他助理${extra.map(nameOf).join('、')}`] : []),
+    ...(a.receptionists.length ? [`櫃檯${a.receptionists.map(nameOf).join('、')}`] : []),
+  ].join('，');
+};
+
 function dayLabel(d: ISODate): { text: string; holiday: boolean } | null {
   const h = holidayOn(d);
   if (h) return { text: holidayShort(h.name), holiday: true };
@@ -263,7 +296,8 @@ function dayLabel(d: ISODate): { text: string; holiday: boolean } | null {
 
 const sessionAria = (d: ISODate, s: SessionId): string => {
   const a = state.value.schedule[d]?.[s], issue = issueMap.value.get(d + s);
-  return `${longDate(d)}週${wd(d)}${state.value.config.sessions[s].name}，${a ? peopleIn(a).map(nameOf).join('、') || '沒有人' : '還沒排'}${issue ? `，${SEVERITY[issue].label}` : ''}`;
+  const who = !a ? '還沒排' : !peopleIn(a).length ? '沒有人' : pairingOn.value ? pairText(a) : peopleIn(a).map(nameOf).join('、');
+  return `${longDate(d)}週${wd(d)}${state.value.config.sessions[s].name}，${who}${issue ? `，${SEVERITY[issue].label}` : ''}`;
 };
 
 function MonthView() {
@@ -292,8 +326,7 @@ function MonthView() {
                     <span class="slot-body">
                       {a && peopleIn(a).length ? (
                         <>
-                          <Names label="醫" ids={a.doctors} />
-                          <Names label="助" ids={[...a.assistants, ...a.floaters]} missing={gaps(a).assistants} />
+                          {pairingOn.value ? <PairLines a={a} /> : <><Names label="醫" ids={a.doctors} /><Names label="助" ids={[...a.assistants, ...a.floaters]} missing={gaps(a).assistants} /></>}
                           <Names label="櫃" ids={a.receptionists} missing={gaps(a).receptionists} />
                         </>
                       ) : <span class="muted">未排</span>}
@@ -345,8 +378,7 @@ function CompactMonth() {
                 <span class="slot-body">
                   {a && peopleIn(a).length ? (
                     <>
-                      <Names label="醫" ids={a.doctors} />
-                      <Names label="助" ids={[...a.assistants, ...a.floaters]} missing={gaps(a).assistants} />
+                      {pairingOn.value ? <PairLines a={a} /> : <><Names label="醫" ids={a.doctors} /><Names label="助" ids={[...a.assistants, ...a.floaters]} missing={gaps(a).assistants} /></>}
                       <Names label="櫃" ids={a.receptionists} missing={gaps(a).receptionists} />
                     </>
                   ) : <span class="muted">未排</span>}
@@ -379,6 +411,30 @@ function TableView() {
               if (!openSessionsOn(state.value.config, d).includes(s)) return <td key={d} class="closed">休</td>;
               const a = state.value.schedule[d]?.[s], issue = issueMap.value.get(d + s);
               const { assistants: missA, receptionists: missR } = gaps(a);
+              if (pairingOn.value && a) {
+                const { rows, extra } = pairsOf(a), gap = showAssistGap.value;
+                return (
+                  <td key={d}><button type="button" class={`tcell ${issue ? `has-${issue}` : ''} ${sel?.date === d && sel.session === s ? 'on' : ''}`} aria-label={sessionAria(d, s)} onClick={() => select(d, s)}>
+                    {rows.length ? (
+                      <span class="tpairs">{rows.map((r, i) => (
+                        <span key={r.doctorId} class="tpair">
+                          <strong class="nm">{a.locked && !i ? <Icon name="lock" size={14} /> : null}{nameOf(r.doctorId)}</strong>
+                          <span class="tags">
+                            {r.helpers.map((h) => <span key={h.id} class={`tag ${a.assistants.includes(h.id) ? 'assist' : 'float'}`}>{nameOf(h.id)}{h.sub ? <small class="sub">代</small> : null}</span>)}
+                            {gap && r.missing ? <span class="tag miss">缺{r.missing > 1 ? ` ${r.missing}` : ''} 助理</span> : null}
+                          </span>
+                        </span>
+                      ))}</span>
+                    ) : <strong>{a.locked ? <Icon name="lock" size={14} /> : null}<span class="muted">未排醫師</span></strong>}
+                    <span class="tags">
+                      {extra.map((id) => <span key={id} class={`tag ${a.assistants.includes(id) ? 'assist' : 'float'}`}>{nameOf(id)}</span>)}
+                      {a.receptionists.map((id) => <span key={id} class="tag recep">{nameOf(id)}</span>)}
+                      {missR ? <span class="tag miss">缺 {missR} 櫃檯</span> : null}
+                    </span>
+                    <Mark issue={issue} />
+                  </button></td>
+                );
+              }
               return (
                 <td key={d}><button type="button" class={`tcell ${issue ? `has-${issue}` : ''} ${sel?.date === d && sel.session === s ? 'on' : ''}`} aria-label={sessionAria(d, s)} onClick={() => select(d, s)}>
                   <strong>{a?.locked ? <Icon name="lock" size={14} /> : null}{a?.doctors.length ? a.doctors.map((id, i) => <span key={id} class="nm">{nameOf(id)}{i < a.doctors.length - 1 ? '、' : ''}</span>) : <span class="muted">未排醫師</span>}</strong>

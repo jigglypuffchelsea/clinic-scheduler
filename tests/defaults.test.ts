@@ -11,7 +11,7 @@ import {
 import type { RuleId } from '../src/domain/types';
 
 const ALL_RULES: RuleId[] = [
-  'C-ASSIST', 'C-RECEPTION', 'C-DAILY', 'C-STREAK', 'C-LEAVE', 'C-OFFCAP', 'C-OFFMIN', 'C-OTWARN',
+  'C-ASSIST', 'C-RECEPTION', 'C-PAIR', 'C-DAILY', 'C-STREAK', 'C-LEAVE', 'C-OFFCAP', 'C-OFFMIN', 'C-OTWARN',
   'WH-01', 'WH-02', 'OT-01', 'OT-02', 'OT-03', 'RS-01', 'RS-04', 'DO-01', 'DO-01B', 'DO-03', 'HD-01', 'NF-02', 'PT-01',
 ];
 

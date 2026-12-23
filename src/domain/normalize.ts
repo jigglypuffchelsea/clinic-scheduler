@@ -5,7 +5,7 @@
 import { dayNumber, isoFromDayNumber } from './calendar';
 import { defaultRules, defaultState, RULE_DEFS } from './defaults';
 import { leaveKey } from './leave';
-import type { AppState, Assignment, ConfigEra, DayPlan, DoctorSlot, HourSystem, ISODate, LeaveKind, LeaveRequest, Role, SessionId, Staff, Weekday } from './types';
+import type { AppState, Assignment, ConfigEra, DayPlan, DoctorSlot, HourSystem, ISODate, LeaveKind, LeaveRequest, PairPref, Role, SessionId, Staff, Weekday } from './types';
 import { SESSION_IDS } from './types';
 
 type Obj = Record<string, unknown>;
@@ -23,23 +23,46 @@ const num = (v: unknown, min: number, max: number): number | null => (typeof v =
 const ids = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && ID.test(x)))] : []);
 const sessions = (v: unknown, d: SessionId[]): SessionId[] => (Array.isArray(v) ? SESSION_IDS.filter((s) => v.includes(s)) : d);
 
+/** 醫師代碼 → 跟診的人。只留格式正確的；人還在不在這一診，由 pairing.ts 讀的時候判斷 */
+function pairs(v: unknown): Record<string, string[]> | null {
+  if (!isObj(v)) return null;
+  const out: Record<string, string[]> = {};
+  for (const [d, list] of Object.entries(v)) {
+    const helpers = ids(list);
+    if (ID.test(d) && helpers.length) out[d] = helpers;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 function assignment(v: unknown): Assignment {
-  const a = isObj(v) ? v : {};
-  return { doctors: ids(a.doctors), assistants: ids(a.assistants), receptionists: ids(a.receptionists), floaters: ids(a.floaters), ...(a.locked === true ? { locked: true } : {}) };
+  const a = isObj(v) ? v : {}, p = pairs(a.pairs);
+  return { doctors: ids(a.doctors), assistants: ids(a.assistants), receptionists: ids(a.receptionists), floaters: ids(a.floaters), ...(a.locked === true ? { locked: true } : {}), ...(p ? { pairs: p } : {}) };
 }
 
 export function normalizeState(raw: unknown): AppState | null {
-  if (!isObj(raw) || raw.schemaVersion !== 1 || !Array.isArray(raw.staff) || !isObj(raw.config) || !isObj(raw.schedule) || !isObj(raw.leaves)) return null;
+  if (!isObj(raw) || (raw.schemaVersion !== 1 && raw.schemaVersion !== 2) || !Array.isArray(raw.staff) || !isObj(raw.config) || !isObj(raw.schedule) || !isObj(raw.leaves)) return null;
 
   const staff: Staff[] = [], seen = new Set<string>();
   for (const p of raw.staff as unknown[]) {
     if (!isObj(p) || typeof p.id !== 'string' || !ID.test(p.id) || typeof p.name !== 'string' || !ROLES.includes(p.role as Role) || seen.has(p.id)) return null;
     seen.add(p.id);
     const role = p.role as Role, off = num(p.monthlyOffDays, 0, 31);
+    // 搭配設定只有醫師有；對象是不是還在名單上，等全部讀完再篩
+    const pairing = role === 'doctor' && isObj(p.pairing)
+      ? Object.fromEntries(Object.entries(p.pairing).filter(([id, v]) => ID.test(id) && (v === 'fixed' || v === 'no'))) as Record<string, PairPref>
+      : {};
     staff.push({
       id: p.id, name: p.name.trim().slice(0, 20) || '未命名', role, active: bool(p.active, true), underLaborLaw: bool(p.underLaborLaw, role !== 'doctor'),
       partTime: bool(p.partTime, false), nightRestricted: bool(p.nightRestricted, false), monthlyOffDays: off === null ? null : Math.round(off),
+      ...(Object.keys(pairing).length ? { pairing } : {}),
     });
+  }
+  const roleOf = new Map(staff.map((s) => [s.id, s.role]));
+  for (const s of staff) {
+    if (!s.pairing) continue;
+    const kept = Object.fromEntries(Object.entries(s.pairing).filter(([id]) => roleOf.get(id) === 'assistant'));
+    if (Object.keys(kept).length) s.pairing = kept;
+    else delete s.pairing;
   }
 
   const base = defaultState().config, c = raw.config;
@@ -71,6 +94,7 @@ export function normalizeState(raw: unknown): AppState | null {
     weekStart: c.weekStart === 0 || c.weekStart === 1 ? c.weekStart : base.weekStart,
     overtimeConsent: bool(c.overtimeConsent, base.overtimeConsent),
     ...(history.length ? { history } : {}),
+    ...(c.pairing === true ? { pairing: true } : {}),
   };
 
   const rules = defaultRules(), rr = isObj(raw.rules) ? raw.rules : {};
@@ -94,5 +118,5 @@ export function normalizeState(raw: unknown): AppState | null {
     const req: LeaveRequest = { staffId: l.staffId, ym, days, note: typeof l.note === 'string' ? l.note.slice(0, 60) : '', submittedAt: new Date(Number.isFinite(at) ? at : 0).toISOString() };
     leaves[leaveKey(ym, l.staffId)] = req;
   }
-  return { schemaVersion: 1, staff, config, rules, schedule, leaves };
+  return { schemaVersion: 2, staff, config, rules, schedule, leaves };
 }

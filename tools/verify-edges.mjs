@@ -19,7 +19,7 @@ const text = (p, s) => p.locator(s).first().innerText();
 const click = (p, name, exact = true) => p.getByRole('button', { name, exact }).first().click();
 const addStaff = async (p, i, name) => { await p.getByRole('button', { name: '新增', exact: true }).nth(i).click(); await p.locator('.sheet input[type=text]').fill(name); await p.keyboard.press('Enter'); await p.waitForTimeout(80); };
 /** 已經排好的月份再排一次，會先問 */
-const redo = async (p) => { const b = p.locator('.sheet').getByRole('button', { name: '整個月重排' }); if (await b.count()) await b.click(); await p.waitForTimeout(250); };
+const redo = async (p) => { await p.waitForTimeout(100); const b = p.locator('.sheet').getByRole('button', { name: '整個月重排' }); if (await b.count()) await b.click(); await p.waitForTimeout(250); };
 const removeStaff = async (p, name) => { await p.locator('.row-btn', { hasText: name }).first().click(); await click(p, '移除這個人'); await p.waitForTimeout(60); };
 const paste = async (p, t) => { await p.locator('textarea').fill(t); await click(p, '讀取排休'); await p.waitForTimeout(80); return text(p, '.import-result'); };
 const restore = async (p, obj) => { await p.locator('input[type=file]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(obj)) }); await p.waitForTimeout(150); };
@@ -106,7 +106,7 @@ const jobs = {
     await p.locator('.status-pill').click(); await p.waitForTimeout(80); ok('點狀態按鈕打開清單', /缺 1 位跟診助理/.test(await text(p, '.panel')));
   },
   async 讀不懂的資料() {
-    const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await open(c), v2 = '{"schemaVersion":2,"new":true}', bad = '{"schemaVersion":1,"staff":7}', put = (v) => p.evaluate(([k, x]) => localStorage.setItem(k, x), [KEY, v]), main = () => p.evaluate((k) => localStorage.getItem(k), KEY);
+    const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await open(c), v2 = '{"schemaVersion":3,"new":true}', bad = '{"schemaVersion":1,"staff":7}', put = (v) => p.evaluate(([k, x]) => localStorage.setItem(k, x), [KEY, v]), main = () => p.evaluate((k) => localStorage.getItem(k), KEY);
     const q = await open(c), edit = async (x) => { await x.locator('.day .slot').nth(8).click(); await x.locator('.panel .role', { hasText: '跟診助理' }).locator('.chip').first().click(); await x.waitForTimeout(80); };
     await put(v2); await q.waitForTimeout(120); await edit(q); ok('別的分頁存了新版資料，舊分頁停止存檔', (await main()) === v2 && /停止存檔/.test(await text(q, 'main')));
     await p.reload(); await p.waitForSelector('h1'); await edit(p); ok('打開時就是新版資料，也不會蓋掉', (await main()) === v2 && /停止存檔/.test(await text(p, 'main')));
@@ -214,7 +214,56 @@ const jobs = {
     await click(e, '助理 A'); await e.locator('.lday:not(:disabled)').nth(3).click(); await click(e, '用 LINE 回傳').catch(() => {}); await e.waitForTimeout(200);
     ok('手機只會開 LINE，沒有別的連線', e.outside.length > 0 && e.outside.every((u) => u.startsWith('https://line.me/R/share?text=')) && !p.outside.length, `${e.outside.length} 次`);
   },
+  async 搭配模式() {
+    const c = await b.newContext({ viewport: { width: 1440, height: 900 } }), p = await open(c, '#/leave');
+    const link = () => p.locator('a', { hasText: '打開看看' }).getAttribute('href'), link0 = await link(), M = '.roster > :not(.print-only)';
+    const sw = p.locator('.switch[aria-label="醫師固定搭配跟診助理"]'), shown = () => p.locator(`${M} .names.pairs`).count(), rows = () => p.getByRole('button', { name: /的跟診搭配/ }).count();
+    const sched = async () => JSON.stringify((await S(p)).schedule), d1 = async () => (await S(p)).staff.find((x) => x.id === 'd1').pairing;
+    await go(p, 'roster'); await click(p, '自動排班'); await redo(p);
+    const s0 = await S(p), before = await sched();
+    ok('預設關閉：班表照原本的樣子', (await shown()) === 0 && !s0.config.pairing && !/"pairs"/.test(before));
+    await go(p, 'rules'); ok('關閉時警示頁不列搭配這一條', !/搭配/.test(await text(p, 'main')));
+    await go(p, 'settings'); ok('開關預設是關的，不列醫師', (await sw.getAttribute('aria-checked')) === 'false' && (await rows()) === 0);
+    await sw.click(); await p.waitForTimeout(80); ok('打開後列出每位醫師', (await S(p)).config.pairing === true && (await rows()) === 9);
+    await go(p, 'roster'); ok('已經排好的月份直接改成一組一組顯示，排的人沒有變', (await shown()) > 0 && (await sched()) === before);
+    await go(p, 'rules'); ok('打開後警示頁列出搭配這一條', /醫師和跟診助理的搭配/.test(await text(p, 'main')));
+    await go(p, 'settings'); await p.getByRole('button', { name: /醫師 A的跟診搭配/ }).click();
+    await p.getByRole('group', { name: '醫師 A和助理 A的搭配' }).getByRole('button', { name: '固定', exact: true }).click(); await p.getByRole('group', { name: '醫師 A和助理 B的搭配' }).getByRole('button', { name: '不搭配', exact: true }).click(); await p.locator('.sheet').getByLabel('關閉').click(); await p.waitForTimeout(80);
+    ok('搭配設定存下來，清單看得到', JSON.stringify(await d1()) === '{"a1":"fixed","a2":"no"}' && /固定：助理 A；不搭配：助理 B/.test(await text(p, 'main')));
+    await go(p, 'roster'); await click(p, '自動排班'); await redo(p);
+    const s1 = await S(p), mine = Object.entries(s1.schedule).filter(([d]) => d.startsWith(YM)).flatMap(([d, day]) => Object.entries(day).map(([k, a]) => ({ d, k, a }))).filter((x) => x.a.doctors.includes('d1'));
+    const fixed = mine.filter((x) => x.a.pairs?.d1?.[0] === 'a1'), banned = mine.filter((x) => x.a.pairs?.d1?.includes('a2'));
+    ok('自動排班先排固定搭配、避開不搭配', fixed.length > mine.length / 2 && !banned.length && mine.every((x) => x.a.pairs?.d1?.length === 1), `${fixed.length}/${mine.length} 診由固定的助理跟診`);
+    ok('由別人代班的診標「代」，沒有違規', (await p.locator(`${M} .month .sub`).count()) === mine.length - fixed.length && /沒有違規/.test(await text(p, '.panel')), `${mine.length - fixed.length} 診代班`);
+    const first = fixed[0], slot = p.locator(`${M} .slot[aria-label*="醫師 A搭配助理 A"]`).first();
+    await p.locator('.segmented button', { hasText: '總表' }).click(); ok('總表也是一位醫師一列', (await p.locator('.tpair').count()) > 0 && (await p.locator('.tpair .sub').count()) === mine.length - fixed.length);
+    await p.locator('.segmented button', { hasText: '月曆' }).click(); await slot.click(); await p.getByRole('button', { name: '醫師 A的跟診，換人' }).click();
+    const cand = p.locator('.pair-row .candidates button', { hasText: '助理 B' });
+    ok('換人名單標出設定為不搭配的人，而且排在最後', /設定為不搭配/.test(await cand.innerText()) && /助理 B/.test(await p.locator('.pair-row .candidates button').last().innerText()));
+    await cand.click(); await p.waitForTimeout(120);
+    const a2 = (await S(p)).schedule[first.d][first.k];
+    ok('手動排了不搭配的人：照排並鎖定', a2.pairs.d1[0] === 'a2' && a2.locked === true && (await p.locator('.pair-line .chip.bad').count()) === 1);
+    await p.getByLabel('關閉編輯').click(); await p.waitForTimeout(80);
+    ok('出現搭配警示，寫法不帶原因', /醫師 A 的跟診排了 助理 B，和搭配設定不符/.test(await text(p, '.panel')));
+    ok('列印的班表不印警示和搭配設定', !/不符|不搭配|固定/.test(await p.locator('.print-only').evaluate((e) => e.textContent)) && /代/.test(await p.locator('.print-only').evaluate((e) => e.textContent)));
+    await click(p, '自動排班'); await redo(p); ok('整個月重排時保留手動改過的那一診', (await S(p)).schedule[first.d][first.k].pairs.d1[0] === 'a2');
+    await go(p, 'leave'); ok('員工連結不帶搭配設定', (await link()) === link0);
+    await go(p, 'settings'); const withPairs = await S(p); await sw.click(); await p.waitForTimeout(80); const s3 = await S(p);
+    ok('關掉：設定和班表上的搭配都留著', !s3.config.pairing && JSON.stringify(s3.staff) === JSON.stringify(withPairs.staff) && JSON.stringify(s3.schedule) === JSON.stringify(withPairs.schedule) && (await rows()) === 0);
+    await go(p, 'roster'); ok('關掉：班表回到原本的顯示，搭配警示消失', (await shown()) === 0 && !/搭配設定不符/.test(await text(p, 'body')));
+    await go(p, 'settings'); await sw.click(); await p.waitForTimeout(80); ok('再打開：設定還在', /固定：助理 A；不搭配：助理 B/.test(await text(p, 'main')));
+    await removeStaff(p, '助理 B'); await click(p, '移除並空出這些班'); await p.waitForTimeout(100); ok('移除助理時，醫師對他的搭配設定一起清掉', JSON.stringify(await d1()) === '{"a1":"fixed"}' && /固定：助理 A$/m.test(await p.getByRole('button', { name: /醫師 A的跟診搭配/ }).innerText()));
+    const wait = (on) => p.waitForFunction(([k, x]) => !!JSON.parse(localStorage.getItem(k)).config.pairing === x, [KEY, on]).catch(() => {});
+    await restore(p, { ...s0, schemaVersion: 1 }); await wait(false); await p.reload(); await p.waitForSelector('h1'); const old = await S(p);
+    ok('沒有搭配功能時的備份可以還原', old.schemaVersion === 2 && old.staff.length === s0.staff.length && !old.config.pairing && JSON.stringify(old.schedule) === before && !/讀不出來|打不開/.test(await text(p, 'main')));
+    await restore(p, withPairs); await wait(true); await p.reload(); await p.waitForSelector('h1'); const back = await S(p);
+    ok('有搭配設定的備份還原後設定和搭配都在', back.config.pairing === true && JSON.stringify(back.staff.find((x) => x.id === 'd1').pairing) === '{"a1":"fixed","a2":"no"}' && back.schedule[first.d][first.k].pairs.d1[0] === 'a2');
+    ok('搭配模式全程沒有程式錯誤、沒有對外連線', !p.errors.length && !p.outside.length, p.errors.join('；'));
+  },
 };
-await Promise.all(Object.entries(jobs).map(([n, f]) => f().catch((e) => ok(n, false, e.message.split('\n')[0]))));
+// 搭配模式會連續重排好幾次，和其他情境一起跑會互搶，其他情境的等待時間會不夠，所以排在後面單獨跑
+const run = ([n, f]) => f().catch((e) => ok(n, false, e.message.split('\n')[0])), alone = (n) => n === '搭配模式';
+await Promise.all(Object.entries(jobs).filter(([n]) => !alone(n)).map(run));
+for (const j of Object.entries(jobs).filter(([n]) => alone(n))) await run(j);
 await b.close();
 process.exit(bad ? 1 : 0);

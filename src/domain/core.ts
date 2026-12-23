@@ -32,8 +32,10 @@ export const BIT: Record<SessionId, number> = { m: 1, a: 2, e: 4 };
 export interface Params {
   /** 規則是否開啟。違法等級的法定規則一律視為開啟 */
   on: Record<RuleId, boolean>;
-  /** 每位醫師配幾位助理 */
+  /** 每位醫師配幾位助理。搭配模式下一定是整數、至少 1 */
   assist: number;
+  /** 醫師固定搭配跟診助理（config.pairing） */
+  pairing: boolean;
   /** 醫師超過幾位要 2 位櫃檯 */
   reception: number;
   /** 每天最多幾診 */
@@ -77,6 +79,9 @@ export function resolveParams(rules: RuleSettings, config: ClinicConfig, mode: '
   for (const id of Object.keys(RULE_DEF_BY_ID) as RuleId[]) {
     on[id] = RULE_DEF_BY_ID[id].canDisable ? (rules[id]?.enabled ?? true) : true;
   }
+  const pairing = config.pairing === true;
+  // 搭配規則只在搭配模式有意義；自動排班一律遵守，不管提醒有沒有開
+  on['C-PAIR'] = pairing && (mode === 'auto' || on['C-PAIR']);
   if (mode === 'auto') {
     on['WH-01'] = true;
     on['WH-02'] = true;
@@ -87,7 +92,9 @@ export function resolveParams(rules: RuleSettings, config: ClinicConfig, mode: '
   const consent = !!config.overtimeConsent;
   return {
     on,
-    assist: Math.max(0, value('C-ASSIST')),
+    // 搭配模式是一位醫師配固定幾位，所以取整數、至少 1（設 0.5 的診所打開搭配後以 1 位計算）
+    assist: pairing ? Math.max(1, Math.ceil(value('C-ASSIST') - 1e-9)) : Math.max(0, value('C-ASSIST')),
+    pairing,
     reception: Math.max(0, value('C-RECEPTION')),
     dailyMax: Math.max(1, Math.round(value('C-DAILY'))),
     streakMax: Math.max(1, Math.round(value('C-STREAK'))),

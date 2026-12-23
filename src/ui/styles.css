@@ -231,6 +231,21 @@ textarea { width: 100%; resize: vertical; line-height: 1.5; }
 .day .slot-tag .icon { position: absolute; right: 5px; bottom: 5px; }
 .day .names:first-child > span { padding-top: 2px; }
 .miss { color: var(--red); font-weight: 700; margin-left: 4px; white-space: nowrap; }
+/* 搭配模式：一位醫師和跟診的人一組。一組盡量不拆行；格子真的太窄時才從「＋」後面斷開 */
+/* 搭配模式的一組「醫師+跟診」。排得下就同一行，格子比一組窄時跟診的人換到下一行，這時不顯示「+」，靠粗細、顏色和組與組的間隔分辨。
+   做法：每個項目左邊都留一格 --pw 放分隔符號（醫師那格是空的），整排往左移 --pw 再由 .pr 裁掉，
+   所以排在行首的分隔符號剛好看不到，名字也不會因為多一個符號被截斷。再窄就和一般模式一樣以「…」截斷 */
+.pr { --pw: .9em; min-width: 0; max-width: 100%; overflow: hidden; }
+.pri { display: flex; flex-wrap: wrap; align-items: baseline; margin-left: calc(-1 * var(--pw)); }
+.pri > * { min-width: 0; max-width: 100%; }
+.pri > .nm { margin: 0; padding-left: var(--pw); }
+.pri > .hp { display: flex; align-items: baseline; margin: 0; font-weight: 500; color: var(--ink-2); }
+.pri > .miss { font-weight: 700; color: var(--red); }
+.plus { flex: none; width: var(--pw); text-align: center; color: var(--ink-3); font-weight: 500; }
+.hn { display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0; white-space: nowrap; }
+.ht { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.names.pairs > span { display: flex; flex-wrap: wrap; gap: 3px 10px; }
+.sub { flex: none; margin-left: 2px; padding: 0 3px; border-radius: 4px; background: var(--orange-soft); color: #7a3c00; font-size: max(11px, .8em); font-weight: 700; font-style: normal; white-space: nowrap; }
 
 /* ── 手機月曆 ── */
 .compact { padding: 10px 8px 8px; }
@@ -274,6 +289,10 @@ textarea { width: 100%; resize: vertical; line-height: 1.5; }
 .tag.recep { background: var(--surface); color: #22344f; box-shadow: inset 0 0 0 1px #aebdd4; }
 .tag.float { background: var(--orange-soft); color: #7a3c00; }
 .tag.miss { margin: 0; background: var(--surface); color: var(--red); box-shadow: inset 0 0 0 1.5px #dd8b8e; }
+.tpairs { display: grid; gap: 6px; padding-right: 14px; }
+.tpair { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.tpair strong { padding-right: 0; }
+.tag .sub { background: none; padding: 0; margin-left: 3px; font-size: 12px; }
 
 /* ── 人員：連續上班帶 ── */
 .people { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
@@ -380,6 +399,26 @@ textarea { width: 100%; resize: vertical; line-height: 1.5; }
 .candidates .blocked > .icon { color: #97a4ba; }
 .cand-hours { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .pad.muted { padding: 14px; }
+/* 編輯面板的搭配：一位醫師一列 */
+.pair-row { display: grid; gap: 8px; }
+.pair-row + .pair-row { padding-top: 8px; border-top: 1px solid var(--line); }
+.pair-line { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.pair-doc { flex: none; max-width: 38%; font-weight: 650; overflow-wrap: anywhere; }
+.pair-doc.muted { font-weight: 500; }
+.pair-line .chips { flex: 1; min-width: 0; align-items: center; }
+.pair-line .link { flex: none; margin-left: auto; min-height: 36px; padding: 0 6px; }
+.chip small { padding: 1px 7px; border-radius: 99px; background: #fff; color: var(--blue-press); font-size: 12px; font-weight: 700; }
+.chip.bad { background: var(--red); }
+.chip.bad:hover { background: #a01e24; }
+.chip.bad small { color: var(--red); }
+.cand-name small.good { color: var(--green); }
+.cand-name small.plain { color: var(--ink-3); }
+.candidates .blocked .cand-name small.good, .candidates .blocked .cand-name small.plain { color: inherit; }
+.pair-options { display: grid; gap: 8px; }
+.pair-options h3 { font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.pair-options .segmented button { padding: 0 12px; }
+.pair-options .segmented .good[aria-pressed=true] { color: var(--blue-press); }
+.pair-options .segmented .bad[aria-pressed=true] { color: var(--red); }
 
 /* ── 底部面板 ── */
 .sheet { width: min(480px, calc(100vw - 32px)); max-height: min(780px, calc(100dvh - 48px)); padding: 0; border: 0; border-radius: 26px; background: var(--surface); color: var(--ink); box-shadow: 0 30px 80px rgb(14 23 38 / .3); }
@@ -563,6 +602,7 @@ textarea { width: 100%; resize: vertical; line-height: 1.5; }
   .sheet-head::before { content: ""; position: absolute; top: 8px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 9px; background: #c3cedf; }
   .sheet-head { padding-top: 22px; }
   .role-head .link { min-height: 44px; }
+  .pair-line .link { min-height: 44px; }
   .row-control input[type=url] { width: 100%; max-width: none; }
   .row:has(input[type=url]), .row:has(input[type=date]) { flex-direction: column; align-items: stretch; }
   .row:has(input[type=time]) { flex-direction: column; align-items: stretch; gap: 8px; }
@@ -621,6 +661,11 @@ textarea { width: 100%; resize: vertical; line-height: 1.5; }
   .day .slot { padding: 1px 2px; }
   .day .session-tag { min-width: 13px; height: 13px; }
   .session-tag { min-width: 13px; height: 13px; padding: 0 2px; font-size: 8px; border-radius: 3px; print-color-adjust: exact; }
+  .day .names.pairs > span { gap: 0 5px; }
+  .pr { --pw: .62em; }
+  /* 三個字的姓名，一行要放得下兩組，六週的月份才印得進一頁 */
+  .day .names.pairs, .day .names.pairs ~ .names { font-size: 8.5px; }
+  .sub { padding: 0; background: none; color: inherit; font-size: 1em; }
   .six-weeks .day .slot-body, .six-weeks .names i { font-size: 8.5px; line-height: 1.12; }
   .six-weeks .slot { padding-block: 0; }
 }

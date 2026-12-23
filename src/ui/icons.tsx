@@ -28,10 +28,11 @@ import paste from 'lucide-static/icons/clipboard-paste.svg?raw';
 import pencil from 'lucide-static/icons/pencil.svg?raw';
 import panelClose from 'lucide-static/icons/panel-right-close.svg?raw';
 import panelOpen from 'lucide-static/icons/panel-right-open.svg?raw';
+import swap from 'lucide-static/icons/arrow-left-right.svg?raw';
 
 const ICONS = {
   calendar, calendarOff, clock, shield, settings, left, right, down, wand, alert, coins, info, okCircle, check, x, copy,
-  send, lock, printer, dl, ul, plus, minus, trash, undo, external, paste, pencil, panelClose, panelOpen,
+  send, lock, printer, dl, ul, plus, minus, trash, undo, external, paste, pencil, panelClose, panelOpen, swap,
 };
 export type IconName = keyof typeof ICONS;
 
